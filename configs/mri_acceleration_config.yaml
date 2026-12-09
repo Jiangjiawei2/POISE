@@ -1,0 +1,18 @@
+conditioning:
+  method: mpgd_wo_proj
+  params:
+    scale: 0.3 # will be changed in another script
+
+data:
+  name: m4raw
+  root: ./data/m4raw
+# data:
+#   name: celeba
+#   root: ./data/celeba/
+measurement:
+  operator:
+    name: mri_acce
+  
+  noise: 
+    name: gaussian
+    noise_scale: 0.01

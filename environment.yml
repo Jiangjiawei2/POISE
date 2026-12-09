@@ -1,0 +1,25 @@
+name: poise-supplement
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pytorch>=2.0
+  - torchvision
+  - pytorch-cuda
+  - numpy
+  - scipy
+  - pillow
+  - pyyaml
+  - matplotlib
+  - tqdm
+  - scikit-image
+  - h5py
+  - tensorboard
+  - pip
+  - pip:
+      - lpips>=0.1.4
+      - omegaconf>=2.3
+      - einops>=0.6
+      - fastmri>=0.3
