@@ -16,7 +16,7 @@ The checkpoint must be a PyTorch state dictionary compatible with
 one residual block, learned variance, and the listed attention/channel
 settings.  A different local path may be supplied with `--model_path` or the
 `MODEL_PATH` shell variable. The FFHQ demo uses `ffhq_10m.pt`. The
-[DPS checkpoint instructions](https://github.com/DPS2022/diffusion-posterior-sampling#prerequisites)
+[DPS checkpoint instructions](https://github.com/DPS2022/diffusion-posterior-sampling#2-download-pretrained-checkpoint)
 link to that file.
 
 ## Nonlinear-blur prior
