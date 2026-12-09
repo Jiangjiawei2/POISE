@@ -90,7 +90,7 @@ def create_model(
     if not os.path.isfile(model_path):
         raise FileNotFoundError(
             f"Pretrained diffusion checkpoint not found: {model_path}. "
-            "See DATA_AND_CHECKPOINTS.md."
+            "See the checkpoint instructions in README.md."
         )
     model.load_state_dict(th.load(model_path, map_location='cpu'))
     print(f"Loading pretrained model from {model_path}")

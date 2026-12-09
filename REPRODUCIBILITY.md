@@ -1,95 +1,36 @@
-# Reproducibility Map
-
-All commands assume execution from the repository root.  Replace data/checkpoint
-paths locally.  `--num_images 1` is appropriate for verification; use the paper
-subset size for aggregate results.
-
-## Core paper configuration
-
-The common frozen configuration is encoded in `scripts/common_env.sh` and the
-entry-point defaults:
-
-```text
-DDIM steps=10, differentiable calls=3, max iterations=800, state LR=0.005
-ALES=(W=10, delta_v=1e-3, tau=1e-3, P=20, E_min=30)
-```
-
-With the 1,000-step linear schedule, `--timestep 10 --iter_step 3`
-makes three differentiable calls and uses a warmed state at original DDPM
-index 200. The paper denotes this three-call setting as `0.3T`; the state
-index and the count of reverse calls represent different quantities.
+# Experiments
 
 ## Face restoration
 
-| Paper task | Task configuration | Entry point |
-|---|---|---|
-| 4x super-resolution | `configs/super_resolution_config.yaml` | `ffhq_sample_condition.py` |
-| 8x super-resolution | `configs/super_resolution_8x_config.yaml` | `ffhq_sample_condition.py` |
-| Gaussian deblurring | `configs/gaussian_deblur_config.yaml` | `ffhq_sample_condition.py` |
-| Motion deblurring | `configs/motion_deblur_config.yaml` | `ffhq_sample_condition.py` |
-| Inpainting | `configs/inpainting_config.yaml` | `ffhq_sample_condition.py` |
-| Denoising | `configs/denoising_config.yaml` | `ffhq_sample_condition.py` |
-| Nonlinear deblurring | `configs/nonlinear_deblur_config.yaml` | `ffhq_sample_condition.py` |
-| Phase retrieval | `configs/phase_retrieval_config.yaml` | `ffhq_sample_condition.py` |
-| BID with turbulence | `configs/turbulence_config.yaml` | `ffhq_sample_condition.py` |
-
-The normal-scale suite is `scripts/run_restoration_suite.sh`.  Turbulence uses
-the dedicated `POISE_Turbulence` path, which jointly optimizes the equilibrium
-state, blur kernel, and tilt map.  The data-consistency fusion coefficient is
-fixed at `POISE_FUSION_WEIGHT=0.5`; values outside `(0, 1]` are rejected.
-The turbulence path uses the same stopped-gradient correction as the DDIM
-core so that it can run with PyTorch's grid sampler. The phase-retrieval
-example uses the same DDIM-compatible conditioning as the linear tasks.
-
-## Unknown-noise robustness
-
-`scripts/run_unknown_noise_suite.sh` evaluates 4x super-resolution and nonlinear
-deblurring under Gaussian, impulse, and speckle corruption.  The noise type and
-reported intensity are passed explicitly through `--noise_type` and
-`--noise_scale`; no method is given the clean image for the ALES stop decision.
-
-## MRI acceleration
-
-Use:
+Use 256×256 RGB images. The FFHQ loader reads PNGs from [FFHQ](https://github.com/NVlabs/ffhq-dataset). The CelebA loader reads JPGs from [CelebA-HQ](https://github.com/switchablenorms/CelebAMask-HQ). The loaders sort paths and take the first `NUM_IMAGES` images, so use the intended evaluation subset when comparing scores.
 
 ```bash
-MRI_ACCELERATION=4 bash scripts/run_mri.sh
-MRI_ACCELERATION=8 bash scripts/run_mri.sh
+export MODEL_PATH=./models/ffhq_10m.pt
+export DATA_ROOT=./data/ffhq DATASET_NAME=ffhq NUM_IMAGES=1
+
+bash scripts/run_restoration_suite.sh
+bash scripts/run_unknown_noise_suite.sh
 ```
 
-The entry point is `sample_condition_mri.py`, the task configuration is
-`configs/mri_acceleration_config.yaml`, and the data format is documented in
-`DATA_AND_CHECKPOINTS.md`.
+The first script runs super-resolution, deblurring, inpainting, denoising, phase retrieval, and blind deblurring with turbulence. The second runs 4× super-resolution and nonlinear deblurring with Gaussian, impulse, and speckle noise. Both scripts require the KernelWizard checkpoint for the nonlinear deblurring run. For CelebA-HQ, set `DATASET_NAME=celeba` and point `MODEL_PATH` and `DATA_ROOT` to the corresponding weights and images.
 
-## Mechanism and matched-compute checks
+## MRI
 
-- Full POISE: default environment.
-- Without ALES: `POISE_USE_ALES=0`. Historical fixed-budget output uses
-  the best reference PSNR across the optimization trajectory.
-- Cold start: `POISE_WARM_START=0`.
-- Without data-consistency fusion: `POISE_USE_EXTRAPOLATION=0`.
-- Approximately 999 differentiable denoiser evaluations:
-  `POISE_USE_ALES=0 --iter 333 --iter_step 3`.
+Download multi-coil data from [M4Raw](https://doi.org/10.5281/zenodo.8056074). Put paired T1 and T2 `.h5` files with 256×256 slices in the same folder. The filenames should differ only by `T1` versus `T2`. The loader reads a complex `kspace` array with shape `[slices, coils, height, width]`, reconstructs one T2 slice per pair, and creates a mask using the nominal acceleration.
 
-The starting-index sweep is obtained by changing `--iter_step` while keeping
-the measurement, seed, and all other settings fixed.
-
-## Outputs and aggregation
-
-Each run writes an output directory with files such as the following.
-
-```text
-outputs/.../
-  input/
-  label/
-  recon/
-  recon_poise_results/
-  progress/
-  psnr_logs/
-  metrics_results.csv
-  tensorboard_logs/
+```bash
+MODEL_PATH=./models/mri_prior.pt MRI_DATA_ROOT=./data/m4raw MRI_ACCELERATION=4 \
+  bash scripts/run_mri.sh
 ```
 
-`metrics_results.csv` contains per-image PSNR, SSIM, and LPIPS. The face-restoration CSV also includes execution time.
-Aggregate mean and standard deviation are written to the run log and
-TensorBoard.
+Supply an MRI checkpoint compatible with [the 256×256 U-Net](configs/model_config.yaml) and set `MRI_ACCELERATION=8` for the other mask. The MRI probe used a diffusion prior fine-tuned on M4Raw. The project does not have a public download link for that checkpoint.
+
+## DDIM settings
+
+The scripts use 10 DDIM steps, three differentiable calls per iteration, up to 800 Adam iterations at `0.005`, fixed fusion at `0.5`, and ALES. On the 1,000-step linear schedule, the warmed state for `--iter_step 3` lies at index 200. The three retained reverse calls correspond to the paper's `0.3T` notation.
+
+- `POISE_WARM_START=0` starts from noise.
+- `POISE_USE_EXTRAPOLATION=0` turns off data-consistency fusion in the standard DDIM path.
+- `POISE_USE_ALES=0` enables fixed-budget evaluation. The standard DDIM path then selects the highest reference PSNR along the trajectory. Use `--iter 333 --iter_step 3` for 999 differentiable calls.
+
+The CT and EDM runners are outside this release. The EDM appendix uses NVIDIA's FFHQ-64 checkpoints with [VP](https://nvlabs-fi-cdn.nvidia.com/edm/pretrained/edm-ffhq-64x64-uncond-vp.pkl) and [VE](https://nvlabs-fi-cdn.nvidia.com/edm/pretrained/edm-ffhq-64x64-uncond-ve.pkl) preconditioning.

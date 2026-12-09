@@ -17,10 +17,8 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = [
     "README.md",
-    "DATA_AND_CHECKPOINTS.md",
     "REPRODUCIBILITY.md",
     "requirements.txt",
-    "environment.yml",
     "ffhq_sample_condition.py",
     "sample_condition_mri.py",
     "util/algo/sesd.py",
